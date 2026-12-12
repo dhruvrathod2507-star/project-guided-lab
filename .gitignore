@@ -50,3 +50,6 @@ logs/
 **/models/
 **/results/
 **/plots/
+
+# NSL-KDD raw data (download using datasets/README.md)
+datasets/*.txt
