@@ -1,0 +1,4 @@
+,accuracy,precision,recall,f1,attack_precision,attack_recall
+Logistic Regression,0.9532,0.9534,0.9532,0.9531,0.9637,0.9346
+Decision Tree,0.9948,0.9948,0.9948,0.9948,0.9974,0.9913
+Random Forest,0.9973,0.9973,0.9973,0.9973,0.999,0.9951

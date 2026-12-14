@@ -28,6 +28,8 @@ from sklearn.metrics import (
     f1_score, confusion_matrix, classification_report
 )
 
+import matplotlib
+matplotlib.use('Agg')          # draw to image files only, no windows
 import matplotlib.pyplot as plt
 import seaborn as sns
 
@@ -41,111 +43,143 @@ os.makedirs(MODELS_DIR, exist_ok=True)
 
 
 def prepare_data(df):
-    """
-    Split DataFrame into features (X) and label (y), then into train/test sets.
+    """Split into features (X) and label (y), then into train and test sets."""
+    X = df.drop(columns=LABEL_COLUMNS)
+    y = df['is_attack']
 
-    Steps:
-    1. X = all columns except LABEL_COLUMNS (drop them)
-    2. y = df['is_attack']
-    3. Split 80/20 with stratify=y and random_state=42
-    4. Print shapes and class distributions
+    X_train, X_test, y_train, y_test = train_test_split(
+        X, y, test_size=0.2, stratify=y, random_state=42
+    )
 
-    Returns:
-        tuple: (X_train, X_test, y_train, y_test)
-    """
-    # TODO: Implement
-    pass
+    print(f"Features: {X.shape[1]} columns")
+    print(f"Train: {X_train.shape[0]} rows | Test: {X_test.shape[0]} rows")
+    print(f"Attack share - train: {y_train.mean():.3f}, test: {y_test.mean():.3f}")
+    return X_train, X_test, y_train, y_test
 
 
 def train_logistic_regression(X_train, y_train):
-    """
-    Train a Logistic Regression baseline model.
-
-    Config: max_iter=1000, random_state=42
-
-    Returns:
-        trained model
-    """
-    # TODO: Implement
-    pass
+    """Baseline model."""
+    model = LogisticRegression(max_iter=1000, random_state=42)
+    model.fit(X_train, y_train)
+    print(f"       Training accuracy: {model.score(X_train, y_train):.4f}")
+    return model
 
 
 def train_decision_tree(X_train, y_train):
-    """
-    Train a Decision Tree classifier.
-
-    Config: max_depth=10, random_state=42
-
-    Returns:
-        trained model
-    """
-    # TODO: Implement
-    pass
+    """A flowchart of yes/no questions."""
+    model = DecisionTreeClassifier(max_depth=10, random_state=42)
+    model.fit(X_train, y_train)
+    print(f"       Training accuracy: {model.score(X_train, y_train):.4f}")
+    return model
 
 
 def train_random_forest(X_train, y_train):
-    """
-    Train a Random Forest classifier.
+    """100 decision trees voting together."""
+    model = RandomForestClassifier(n_estimators=100, max_depth=15,
+                                   random_state=42, n_jobs=-1)
+    model.fit(X_train, y_train)
+    print(f"       Training accuracy: {model.score(X_train, y_train):.4f}")
+    return model
 
-    Config: n_estimators=100, max_depth=15, random_state=42, n_jobs=-1
 
-    Returns:
-        trained model
-    """
-    # TODO: Implement
-    pass
+def plot_confusion_matrix(y_test, y_pred, model_name):
+    """Heatmap of correct and wrong predictions."""
+    cm = confusion_matrix(y_test, y_pred)
+    tn, fp, fn, tp = cm.ravel()
+    print(f"       True negatives: {tn} | False positives (false alarms): {fp}")
+    print(f"       False negatives (MISSED attacks): {fn} | True positives: {tp}")
+
+    fig, ax = plt.subplots(figsize=(6, 5))
+    sns.heatmap(cm, annot=True, fmt='d', cmap='Blues', cbar=False,
+                xticklabels=['Normal', 'Attack'], yticklabels=['Normal', 'Attack'], ax=ax)
+    ax.set_xlabel('Predicted')
+    ax.set_ylabel('Actual')
+    ax.set_title(f'{model_name}: confusion matrix')
+
+    filename = model_name.lower().replace(' ', '_')
+    fig.savefig(os.path.join(RESULTS_DIR, f'{filename}_confusion_matrix.png'),
+                dpi=150, bbox_inches='tight')
+    plt.close(fig)
 
 
 def evaluate_model(model, X_test, y_test, model_name):
-    """
-    Evaluate a model and generate metrics + confusion matrix plot.
+    """Score a model on the test set."""
+    y_pred = model.predict(X_test)
 
-    Steps:
-    1. Predict on X_test
-    2. Calculate accuracy, precision, recall, f1
-    3. Print classification report
-    4. Plot and save confusion matrix
-    5. Return dict of metrics
+    metrics = {
+        'accuracy': accuracy_score(y_test, y_pred),
+        'precision': precision_score(y_test, y_pred, average='weighted'),
+        'recall': recall_score(y_test, y_pred, average='weighted'),
+        'f1': f1_score(y_test, y_pred, average='weighted'),
+        'attack_precision': precision_score(y_test, y_pred, pos_label=1),
+        'attack_recall': recall_score(y_test, y_pred, pos_label=1),
+    }
 
-    Returns:
-        dict: {accuracy, precision, recall, f1}
-    """
-    # TODO: Implement
-    pass
+    print(classification_report(y_test, y_pred, target_names=['Normal', 'Attack'], digits=4))
+    plot_confusion_matrix(y_test, y_pred, model_name)
+    return metrics
 
 
 def plot_feature_importance(model, feature_names, top_n=20):
-    """
-    Plot top N most important features from a tree-based model.
+    """Bar chart of the features the forest relied on most."""
+    importances = pd.Series(model.feature_importances_, index=feature_names)
+    top = importances.sort_values(ascending=False).head(top_n)
 
-    Save to results/feature_importance.png
-    """
-    # TODO: Implement
-    pass
+    print("Top 10 features:")
+    print(top.head(10).round(4).to_string())
+
+    fig, ax = plt.subplots(figsize=(10, 8))
+    top.sort_values().plot(kind='barh', ax=ax, color='#b22222')
+    ax.set_title(f'Top {top_n} most important features (Random Forest)')
+    ax.set_xlabel('Importance')
+    fig.savefig(os.path.join(RESULTS_DIR, 'feature_importance.png'),
+                dpi=150, bbox_inches='tight')
+    plt.close(fig)
 
 
 def compare_models(results):
-    """
-    Create a comparison table and bar chart of all models.
+    """Table and bar chart comparing all models."""
+    table = pd.DataFrame(results).T.round(4)
+    print("\n" + table.to_string())
 
-    Args:
-        results: dict of {model_name: {accuracy, precision, recall, f1}}
-    """
-    # TODO: Implement
-    pass
+    for column in table.columns:
+        print(f"Best {column}: {table[column].idxmax()} ({table[column].max():.4f})")
+
+    table.to_csv(os.path.join(RESULTS_DIR, 'model_comparison.csv'))
+
+    lower = max(0, table.min().min() - 0.05)
+    ax = table[['accuracy', 'f1', 'attack_precision', 'attack_recall']].plot(
+        kind='bar', figsize=(11, 6), rot=0)
+    ax.set_ylim(lower, 1.0)
+    ax.set_title('Model comparison (y-axis starts at {:.2f} so differences are visible)'.format(lower))
+    ax.set_ylabel('Score')
+    ax.legend(loc='lower right')
+    plt.savefig(os.path.join(RESULTS_DIR, 'model_comparison.png'), dpi=150, bbox_inches='tight')
+    plt.close()
 
 
-def save_best_model(model, name):
-    """
-    Save the trained model using joblib.
+def save_best_model(model, name, X_check=None):
+    """Save the model with joblib and verify it reloads correctly."""
+    path = os.path.join(MODELS_DIR, name)
+    joblib.dump(model, path)
+    print(f"Saved: {path} ({os.path.getsize(path) / (1024 * 1024):.1f} MB)")
 
-    Args:
-        model: trained sklearn model
-        name: filename (e.g., 'best_random_forest.joblib')
-    """
-    # TODO: Implement
-    pass
+    if X_check is not None:
+        reloaded = joblib.load(path)
+        same = (reloaded.predict(X_check) == model.predict(X_check)).all()
+        print(f"Reload check - predictions identical: {same}")
 
+def missed_attacks_by_category(model, X_test, df):
+    """Show how many attacks of each category the model misses."""
+    info = df.loc[X_test.index, ['attack_category', 'is_attack']].copy()
+    info['predicted'] = model.predict(X_test)
+
+    attacks = info[info['is_attack'] == 1].copy()
+    attacks['missed'] = (attacks['predicted'] == 0).astype(int)
+
+    summary = attacks.groupby('attack_category')['missed'].agg(total='count', missed='sum')
+    summary['recall_%'] = (100 * (1 - summary['missed'] / summary['total'])).round(1)
+    print(summary.to_string())
 
 if __name__ == '__main__':
     print("=" * 60)
@@ -191,7 +225,9 @@ if __name__ == '__main__':
     for name, model in models.items():
         print(f"\n--- {name} ---")
         results[name] = evaluate_model(model, X_test, y_test, name)
-
+    
+    print("\n--- Which attacks does the Random Forest miss? ---")
+    missed_attacks_by_category(models['Random Forest'], X_test, df)
     # Compare
     compare_models(results)
 
@@ -202,6 +238,6 @@ if __name__ == '__main__':
 
     # Save best model
     print("\nSaving best model...")
-    save_best_model(models['Random Forest'], 'best_random_forest.joblib')
+    save_best_model(models['Random Forest'], 'best_random_forest.joblib', X_test.head(200))
 
     print("\nDone! Check the 'results/' and 'models/' directories.")
