@@ -9,9 +9,9 @@ MODEL_PATH = '../phase-3-ai-ml-model/models/best_random_forest.joblib'
 
 TEST_DATA_PATH = '../phase-1-data-engineering/data/raw/KDDTest+.txt'
 
-ALERT_THRESHOLD = 0.5
+ALERT_THRESHOLD = 0.3
 BATCH_SIZE = 10
-TICK_INTERVAL = 1.0
+TICK_INTERVAL = 0.2
 
 LOG_DIR = 'logs'
 LOG_FILE = os.path.join(LOG_DIR, 'detections.log')

@@ -20,71 +20,36 @@ DEFAULT_MODEL_PATH = (
 
 
 def load_model(model_path=None):
-    """
-    Load the trained model from disk.
+    """Load the trained model from disk."""
+    path = Path(model_path) if model_path else DEFAULT_MODEL_PATH
+    if not path.exists():
+        raise FileNotFoundError(f"Model not found at {path}. Run Phase 3 (train_models.py) first.")
 
-    Steps:
-    1. Use the provided model_path, or fall back to DEFAULT_MODEL_PATH
-    2. Use joblib.load() to load the model
-    3. Print model type and key configuration (e.g., n_estimators for RF)
-    4. Return the model
-
-    Args:
-        model_path (str or Path, optional): Path to the .joblib model file
-
-    Returns:
-        trained sklearn model
-    """
-    # TODO: Implement this function
-    pass
-
+    model = joblib.load(path)
+    print(f"Loaded {type(model).__name__} from {path.name}")
+    if hasattr(model, 'n_estimators'):
+        print(f"  trees: {model.n_estimators}, max_depth: {model.max_depth}")
+    return model
 
 def classify(model, X_batch):
-    """
-    Classify a batch of network connections.
+    """Return (predictions 0/1, attack probabilities) for a batch."""
+    # Make sure the columns are in the same order the model was trained on
+    if hasattr(model, 'feature_names_in_') and hasattr(X_batch, 'columns'):
+        X_batch = X_batch[list(model.feature_names_in_)]
 
-    The model outputs both a binary label (0=normal, 1=attack) and a
-    probability score. Use the probability to assign threat levels and
-    to compare against ALERT_THRESHOLD from config.py — only connections
-    whose attack probability exceeds the threshold should trigger alerts.
-
-    Steps:
-    1. Use model.predict(X_batch) to get class labels (0 or 1)
-    2. Use model.predict_proba(X_batch) to get probability scores
-       - predict_proba returns [[prob_normal, prob_attack], ...]
-       - Extract the attack probability (column index 1)
-    3. Return both predictions and attack probabilities
-
-    Args:
-        model: trained sklearn model
-        X_batch (pd.DataFrame or np.ndarray): Feature matrix for the batch
-
-    Returns:
-        tuple: (predictions np.ndarray of 0/1, probabilities np.ndarray of floats)
-    """
-    # TODO: Implement this function
-    pass
-
+    predictions = model.predict(X_batch)
+    probabilities = model.predict_proba(X_batch)[:, 1]
+    return predictions, probabilities
 
 def get_threat_level(probability):
-    """
-    Map a single prediction probability to a human-readable threat level.
-
-    Levels:
-    - probability < 0.3:   "LOW"      (likely normal traffic)
-    - probability < 0.6:   "MEDIUM"   (suspicious, worth watching)
-    - probability < 0.85:  "HIGH"     (likely an attack)
-    - probability >= 0.85: "CRITICAL" (almost certain attack)
-
-    Args:
-        probability (float): Attack probability from predict_proba (0.0 to 1.0)
-
-    Returns:
-        str: One of "LOW", "MEDIUM", "HIGH", "CRITICAL"
-    """
-    # TODO: Implement this function
-    pass
-
+    """Map an attack probability to a severity level."""
+    if probability < 0.3:
+        return "LOW"
+    if probability < 0.6:
+        return "MEDIUM"
+    if probability < 0.85:
+        return "HIGH"
+    return "CRITICAL"
 
 if __name__ == '__main__':
     print("Loading model...")
