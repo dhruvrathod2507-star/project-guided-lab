@@ -334,3 +334,23 @@ If your numbers are very different, check your data preparation.
 ## Next Phase
 
 **[Phase 4: Real-Time Detection →](../phase-4-realtime-detection/)**
+
+## Phase 3 findings
+
+**Models (random 80/20 split of KDDTrain+, binary: normal vs attack)**
+- Logistic Regression 95.3% accuracy, Decision Tree 99.5%, Random Forest 99.7% (attack recall 99.5%).
+- Top features: error_rate (engineered in Phase 1), flag, same_srv_rate, logged_in, diff_srv_rate.
+
+**Realistic test (KDDTest+, includes attack types absent from training)**
+- Random Forest: 78.1% accuracy, 63.6% attack recall, 267 false alarms of 9,711 normal records.
+- Recall on attacks seen in training: 75.7%. On never-seen attacks: 34.3%.
+- R2L attacks: 2.1% detected. R2L is 0.8% of training rows but 12.8% of the test set.
+
+**Threshold trade-off (KDDTest+)**
+- Lowering the decision threshold from 0.5 to 0.3 raised attack recall from 63.6% to 71.4% for 40 extra false alarms. At 0.05, recall was 87.7% with 1,099 false alarms.
+
+**Hyperparameter tuning**
+- RandomizedSearchCV (10 settings x 3 folds) gave +0.07 points on the random split and +0.26 on KDDTest+. Negligible: the limit is data coverage, not model settings.
+
+**Conclusion and next steps**
+- A supervised model learns known attack signatures and misses novel ones. Possible improvements: an anomaly detector trained on normal traffic only, more examples of rare attack types, and choosing the alert threshold on a validation split.
